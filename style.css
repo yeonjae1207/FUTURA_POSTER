@@ -1,0 +1,820 @@
+* { box-sizing: border-box; }
+:root { --poster-width: 1440px; --poster-height: 900px; }
+body { margin: 0; overflow: hidden; background: #050506; color: #f3e8dc; font: 14px Arial,sans-serif; }
+main { position: absolute; left: 0; top: 0; transform-origin: top left; transform: scale(var(--stage-scale, 1)); display: grid; place-items: center; width: var(--poster-width); height: var(--poster-height); container-type: size; overflow: hidden; }
+.scene {
+  position: relative; width: min(100cqw, 75.309cqh);
+  aspect-ratio: 1098 / 1458; transform: scale(var(--view-scale, 1));
+}
+#artwork { display: block; width: 100%; height: 100%; }
+button {
+  position: absolute; bottom: 16px; right: 18px; border-radius: 30px;
+  border: 1px solid #665c54; background: #0a0808; color: inherit;
+  padding: 7px 13px; font: inherit; cursor: pointer;
+}
+button:focus-visible { outline: 2px solid #f5e5d3; outline-offset: 3px; }
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes draw-outline {
+  from { opacity: 0; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  36% { opacity: .85; }
+  to { opacity: 1; stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+}
+
+/* 완성된 SVG는 같은 자리에서 서서히 사라지고 문으로 전환한다. */
+.scene.finished { animation: dissolve-intro .56s ease-out both; }
+@keyframes dissolve-intro {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.door-scene {
+  --door-height: min(34cqh, 55cqw);
+  --door-width: calc(var(--door-height) * .46);
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 48%, #242423 0%, #090909 29%, #000 66%);
+  transition: opacity .58s ease;
+  pointer-events: none;
+}
+.door-scene.visible { opacity: 1; }
+.door-frame {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  width: var(--door-width);
+  height: var(--door-height);
+  transform: translateX(-50%);
+  perspective: 650px;
+}
+.door-light, .door-leaf { position: absolute; inset: 0; }
+.door-light {
+  background: #fff;
+  box-shadow: 0 0 24px 3px #fff8, 0 0 85px 23px #fff5;
+}
+.door-leaf {
+  background: linear-gradient(90deg, #111, #202020 72%, #151515);
+  border-right: 1px solid #9c9b91;
+  transform-origin: left center;
+  transform: rotateY(-3deg);
+  transition: transform 1.35s cubic-bezier(.41,.03,.22,1);
+}
+.opening .door-leaf { transform: rotateY(-79deg); }
+.door-floor {
+  position: absolute;
+  left: 50%;
+  top: calc(32% + var(--door-height));
+  bottom: 0;
+  width: min(105cqw, 980px);
+  transform: translateX(-50%) scaleX(.27);
+  transform-origin: center top;
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  background: radial-gradient(ellipse at 50% 0, #e2e1dc, #777672 31%, #161615 86%);
+  opacity: .15;
+  transition: opacity 1.3s ease, transform 1.3s ease;
+}
+.opening .door-floor { opacity: .72; transform: translateX(-50%) scaleX(1); }
+.entering .door-scene { opacity: 0; }
+.door-flash {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: #fffdf8;
+}
+.entering .door-flash { animation: enter-light .86s ease-out both; }
+@keyframes enter-light {
+  0% { opacity: 0; }
+  23% { opacity: .98; }
+  100% { opacity: 0; }
+}
+
+/* 원근은 바깥 컨테이너에 두고, 마우스로 안쪽 공간 전체를 회전시킨다. */
+.mirror-room {
+  --eye-distance: clamp(260px, 82cqmin, 790px);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  background: #181818;
+  perspective: var(--eye-distance);
+  transition: opacity .65s ease, visibility .65s;
+}
+.mirror-room.open { visibility: visible; opacity: 1; }
+.room-eye, .room-world {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.room-eye { transform: translateZ(var(--eye-distance)); }
+.room-world {
+  left: 0;
+  top: 0;
+  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  transition: transform .4s ease-out;
+}
+.mirror-panel {
+  position: absolute;
+  left: -188px;
+  top: -330px;
+  width: 376px;
+  height: 660px;
+  display: flex;
+  background: #232323;
+  transform: rotateY(var(--angle)) translateZ(-450px);
+}
+.mirror-panel img {
+  display: block;
+  width: calc(100% / 14);
+  height: 100%;
+  min-width: 0;
+  object-fit: fill;
+  border-right: 1px solid #131313;
+  filter: brightness(.78) contrast(1.12);
+}
+.mirror-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#05050566, transparent 32% 70%, #05050577);
+}
+.ceiling, .floor {
+  position: absolute;
+  left: -450px;
+  top: -450px;
+  width: 900px;
+  height: 900px;
+  clip-path: polygon(29.3% 0, 70.7% 0, 100% 29.3%, 100% 70.7%, 70.7% 100%, 29.3% 100%, 0 70.7%, 0 29.3%);
+}
+.ceiling {
+  transform: translateY(-329px) rotateX(90deg);
+  background: radial-gradient(ellipse, #bfc2c6, #787c82 56%, #282a2d);
+}
+.floor {
+  transform: translateY(329px) rotateX(90deg);
+  background: radial-gradient(ellipse, #505257, #252629 65%, #0f1012);
+}
+.room-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 1px 6px #000;
+}
+button { z-index: 3; }
+@media (prefers-reduced-motion: reduce) {
+  .scene.finished, .entering .door-flash { animation: none; }
+  .scene.finished { opacity: 0; }
+  .door-scene, .door-leaf, .door-floor, .mirror-room, .room-world { transition: none; }
+}
+
+/* 가운데 네 장의 거울을 두 번 누르면 다음 문을 연다. */
+.mirror-panel::after { pointer-events: none; }
+.mirror-entrance {
+  inset: 0 calc(100% * 5 / 14);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+.mirror-entrance:hover, .mirror-entrance:focus-visible {
+  background: linear-gradient(90deg, transparent, #fff3, transparent);
+  box-shadow: inset 0 0 18px #fffd;
+}
+.exhibition-room {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  background: #000;
+  transition: opacity .6s ease, visibility .6s;
+}
+.exhibition-room.open { opacity: 1; visibility: visible; }
+.exhibition-room img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100cqh;
+  object-fit: contain;
+}
+.exhibition-room.open img { animation: exhibition-arrival 1.5s ease-out both; }
+@keyframes exhibition-arrival {
+  from { transform: scale(.91); filter: brightness(.46); }
+  to { transform: scale(1); filter: brightness(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exhibition-room { transition: none; }
+  .exhibition-room.open img { animation: none; }
+}
+
+/* 검은 무대의 발광 타원과 새 떼를 분리해 순서대로 어둡게 한다. */
+.exhibition-darkness, .bird-flock {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.exhibition-darkness {
+  background: #000;
+  opacity: 0;
+}
+.exhibition-room.open .exhibition-darkness {
+  animation: exhibition-dim 5.3s 1.15s ease-in-out both;
+}
+@keyframes exhibition-dim {
+  0% { opacity: 0; }
+  36% { opacity: .24; }
+  100% { opacity: .98; }
+}
+.bird-flock { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .exhibition-room.open .exhibition-darkness { animation: none; }
+}
+
+/* 도입 사진은 SVG와 동일한 viewBox 안에서 함께 확대된다. */
+.opening-reference { opacity: 0; transition: opacity .88s ease-in-out; }
+.photo-revealed .opening-reference { opacity: 1; }
+
+/* 사진 자체를 팔각 공간의 수평 천장에 매핑한다. */
+.ceiling {
+}
+.floor {
+  background: radial-gradient(ellipse at 48% 39%, #504c49, #3e3a37 66%, #2b2826 100%);
+}
+
+.poster-finale {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  outline: none;
+  visibility: hidden;
+  opacity: 0;
+  color: #f7f3ed;
+  background: #060606;
+  transition: opacity .72s ease, visibility .72s;
+  font-family: Futura, "Futura PT", "Century Gothic", "Avenir Next", sans-serif;
+}
+.poster-finale.open { visibility: visible; opacity: 1; }
+.poster-finale [lang="ko"] { font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.poster-layout {
+  position: relative;
+  max-width: 1360px;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: clamp(34px, 5.5cqh, 68px) clamp(24px, 6cqw, 84px) 92px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  grid-template-areas: "brand credits" "event credits";
+  gap: 32px clamp(30px, 8cqw, 130px);
+  align-content: start;
+}
+.poster-block { position: relative; transform: translate(var(--layout-x, 0px), var(--layout-y, 0px)); }
+.poster-brand { grid-area: brand; }
+.poster-event { grid-area: event; }
+.poster-credits { grid-area: credits; align-self: end; }
+.poster-logo {
+  font-size: clamp(42px, 7.5cqw, 115px);
+  line-height: .83;
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+.poster-logo span { display: inline-block; opacity: 0; }
+.poster-finale.open .poster-logo {
+  animation: logo-glow 2s 1.36s ease-out both;
+}
+.poster-finale.open .poster-logo span {
+  animation: letter-reveal .52s calc(.2s + var(--letter) * .105s) ease-out both;
+}
+@keyframes letter-reveal {
+  from { opacity: 0; transform: translateY(.075em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes logo-glow {
+  0% { text-shadow: 0 0 0 transparent; }
+  28% { text-shadow: 0 0 .12em #ffefda, 0 0 .46em #d9c4a466; }
+  100% { text-shadow: 0 0 .16em #fff2df3e; }
+}
+.poster-finale.open .poster-event,
+.poster-finale.open .poster-credits { animation: poster-copy .8s 1.48s ease both; }
+@keyframes poster-copy { from { opacity: 0; } to { opacity: 1; } }
+.poster-kicker { color: #d4bda1; letter-spacing: .17em; font-size: 12px; }
+.poster-event h1 {
+  margin: 8px 0 9px;
+  font-size: clamp(28px, 4.1cqw, 59px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -.025em;
+}
+.poster-event p { margin: 8px 0; line-height: 1.55; }
+.poster-subtitle, .poster-dates { font-size: clamp(15px, 1.6cqw, 23px); }
+.poster-description { max-width: 30em; color: #c8beb3; }
+.poster-event .poster-dates { margin-top: 20px; }
+.poster-place span { display: block; }
+.poster-finale a { color: inherit; text-underline-offset: .24em; }
+.poster-credits h2 {
+  font-size: clamp(17px, 1.7cqw, 23px);
+  font-weight: 500;
+  letter-spacing: .075em;
+  margin: 0 0 15px;
+}
+.poster-credits dl { margin: 0; display: grid; gap: 10px; }
+.poster-credits dt { color: #c4b4a3; font-size: 11px; margin-bottom: 2px; }
+.poster-credits dd { margin: 0; font-size: 13px; line-height: 1.35; }
+.layout-tools { position: absolute; bottom: 16px; left: 18px; display: flex; gap: 8px; }
+.layout-tools button, .move-handle { position: static; }
+.move-handle { display: none; }
+.poster-finale.layout-editing .poster-block { outline: 1px dashed #c7b498; outline-offset: 5px; }
+.poster-finale.layout-editing .move-handle {
+  display: block; position: absolute; top: -13px; right: 0;
+  z-index: 1; touch-action: none; cursor: grab; padding: 3px 8px;
+}
+.poster-finale.layout-editing .poster-block.dragging { z-index: 2; user-select: none; }
+.poster-finale.layout-editing .poster-block.dragging .move-handle { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .poster-finale, .opening-reference { transition: none; }
+  .poster-finale.open .poster-logo, .poster-finale.open .poster-logo span,
+  .poster-finale.open .poster-event, .poster-finale.open .poster-credits { animation: none; opacity: 1; }
+}
+/* 레퍼런스의 U 하단과 O 상단에 있는 작은 절개를 글자 위에 적용한다. */
+.logo-notch-bottom {
+  clip-path: polygon(0 -25%, 100% -25%, 100% 115%, 55% 115%, 55% 79%, 45% 79%, 45% 115%, 0 115%);
+}
+.logo-notch-top {
+  clip-path: polygon(0 -25%, 44% -25%, 44% 19%, 55% 19%, 55% -25%, 100% -25%, 100% 115%, 0 115%);
+}
+
+/* 표지 타이포그래피를 가로로 펼친 통로 위에 고정한다. */
+main {
+  --poster-margin: clamp(26px, 6cqw, 112px);
+  --cover-top: clamp(38px, 10cqh, 118px);
+  --poster-title: clamp(48px, 6.7cqw, 116px);
+  --poster-font: Futura, "Futura PT", "Century Gothic", "Avenir Next", sans-serif;
+  background: #0b0a09;
+}
+.poster-cover {
+  position: absolute;
+  inset: 0;
+  color: #f4efe5;
+  z-index: 1;
+  background: linear-gradient(90deg, #070605ef 0%, #080706ce 27%, #08070672 44%, transparent 65%);
+  font-family: var(--poster-font);
+  transition: opacity .52s ease, visibility .52s;
+  pointer-events: none;
+}
+.cover-entered .poster-cover { opacity: 0; visibility: hidden; }
+.cover-copy {
+  position: absolute;
+  inset: var(--cover-top) 53% max(9cqh, 44px) var(--poster-margin);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.cover-series {
+  margin: 0 0 clamp(20px, 4cqh, 42px);
+  font-size: clamp(11px, 1.2cqw, 15px);
+  letter-spacing: .18em;
+  color: #d5c4b3;
+}
+.cover-series span { margin-inline: .5em; color: #9d8874; }
+.cover-copy h1, .poster-event h1 {
+  margin: 0;
+  font-size: var(--poster-title);
+  line-height: .91;
+  font-weight: 500;
+  letter-spacing: -.052em;
+}
+.cover-subtitle {
+  margin: clamp(15px, 3cqh, 25px) 0 0;
+  color: #d7ccbe;
+  font: 500 clamp(13px, 1.45cqw, 21px)/1.45 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+.cover-details {
+  margin-top: auto;
+  width: 100%;
+  border-top: 1px solid #b9a89277;
+  padding-top: 12px;
+  font-size: clamp(13px, 1.46cqw, 22px);
+}
+.cover-details p { margin: 3px 0 6px; }
+.cover-details p + p { font-size: 12px; letter-spacing: .09em; }
+.cover-details span { display: block; margin-top: 5px; font: 12px "Apple SD Gothic Neo", sans-serif; color: #c7baaa; }
+.poster-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  container-type: size;
+  background: #080706;
+
+}
+.cover-entered .poster-art { background: transparent; }
+.poster-art .scene { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.poster-art #artwork { width: 100%; height: 100%; }
+.photo-revealed #camera { opacity: .55; transition: opacity .88s ease; }
+.poster-art:has(.scene.finished) { pointer-events: none; }
+.enter-exhibition {
+  bottom: max(9cqh, 44px);
+  left: auto;
+  right: var(--poster-margin);
+  min-width: 210px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-radius: 0;
+  border-color: #d1bba996;
+  padding: 11px 14px;
+  background: #0d0c0ae8;
+  color: #f4efe5;
+  transition: background .2s, color .2s;
+}
+.enter-exhibition:hover { background: #ebdfce; color: #15110d; }
+.cover-entered .enter-exhibition, main:not(.cover-entered) .replay { visibility: hidden; }
+.poster-finale { font-family: var(--poster-font); }
+.poster-layout {
+  max-width: none;
+  height: 100%;
+  overflow: auto;
+  padding: var(--cover-top) var(--poster-margin) 92px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "event brand" "event credits";
+  gap: 24px 6cqw;
+}
+.poster-event { padding-right: 1cqw; }
+.poster-event .poster-kicker { margin: 0 0 clamp(20px, 4cqh, 42px); }
+.poster-event h1 { margin-block: 0 12px; }
+.poster-logo { font-size: clamp(42px, 6.5cqw, 92px); }
+.poster-credits { align-self: start; }
+@media (prefers-reduced-motion: reduce) {
+  .poster-art, .poster-cover { transition: none; }
+}
+
+.exhibition-room::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(48cqh, 60cqw);
+  height: 85cqh;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #f5ead66b, #f5ead622 48%, transparent 72%);
+  pointer-events: none;
+}
+.exhibition-room img { position: relative; mix-blend-mode: screen; }
+@media (prefers-reduced-motion: reduce) {
+  .photo-revealed #camera { transition: none; }
+}
+
+/* 16:9 판형에 원본 선 전체를 넣고 중앙을 거울의 경계로 사용한다. */
+.poster-cover {
+  background: transparent;
+}
+.poster-art, main { background: #000; }
+.drawing-complete #camera { opacity: .38; transition: opacity .85s ease; }
+.mirror-wordmark {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 3.1cqh;
+  width: max-content;
+  white-space: nowrap;
+  font-size: clamp(44px, 6.3cqw, 100px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -.045em;
+  color: #fff;
+  opacity: 0;
+}
+.wordmark-ready .mirror-wordmark { opacity: 1; transition: opacity .44s ease; }
+.mirror-wordmark span { display: inline-block; }
+.wordmark-reflected { transform: scaleY(-1); opacity: .47; }
+.wordmark-upright { position: relative; isolation: isolate; }
+.wordmark-ready .wordmark-upright { animation: upright-flare 1.25s .30s ease both; }
+.wordmark-upright::before {
+  content: "";
+  position: absolute;
+  inset: -.25em -.6em;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(ellipse, #f6f0df49, transparent 68%);
+}
+.wordmark-ready .wordmark-upright::before { animation: light-wash 1.25s .30s ease both; }
+@keyframes upright-flare {
+  0%, 100% { text-shadow: 0 0 .1em #fff4; }
+  32% { text-shadow: 0 0 .10em #fff, 0 0 .32em #fff9; }
+}
+@keyframes light-wash { 0%, 100% { opacity: 0; } 32% { opacity: 1; } }
+.mirror-type {
+  position: absolute;
+  left: var(--poster-margin);
+  bottom: 6.7cqh;
+  max-width: 70%;
+  font-family: var(--poster-font);
+}
+.mirror-type p, .mirror-type h1 { margin: 0; font-weight: 500; }
+.mirror-type .type-echo { color: #b8b4ad; font-size: 17px; opacity: .54; min-height: 1.55em; }
+.mirror-type .type-echo-faint { opacity: .3; font-size: 13px; }
+.mirror-type h1 { font-size: clamp(21px, 2.4cqw, 38px); min-height: 1.3em; }
+.mirror-type .type-detail {
+  margin-top: 2.8cqh;
+  font: 500 clamp(13px, 1.48cqw, 23px)/1.4 var(--poster-font), "Apple SD Gothic Neo", sans-serif;
+  min-height: 1.4em;
+}
+.enter-exhibition:disabled { visibility: hidden; }
+.enter-exhibition { bottom: 6.7cqh; }
+@media (prefers-reduced-motion: reduce) {
+  .wordmark-ready .mirror-wordmark { transition: none; }
+  .wordmark-ready .wordmark-upright, .wordmark-ready .wordmark-upright::before { animation: none; }
+}
+
+/* 레퍼런스의 한 줄 로고와 우측 하단 정보 블록 */
+.poster-cover.info-ready { pointer-events: auto; cursor: pointer; }
+.cover-entered .poster-cover { pointer-events: none; }
+.mirror-wordmark { left: var(--poster-margin); top: 59%; transform: translateY(-50%); }
+.mirror-type { left: auto; right: var(--poster-margin); bottom: 12%; text-align: right; max-width: 85%; }
+.mirror-type .type-detail { margin-top: 2cqh; }
+.enter-exhibition { bottom: 30px; }
+.poster-more {
+  display: none; position: absolute; z-index: 2; bottom: 37px; left: var(--poster-margin);
+  color: #eddfce; font: 14px "Apple SD Gothic Neo", sans-serif; cursor: default;
+}
+.info-ready .poster-more { display: block; }
+.poster-more summary { cursor: pointer; }
+.poster-more-content {
+  position: absolute; bottom: 28px; padding: 24px; width: 485px; max-height: 54cqh;
+  overflow: auto; border: 1px solid #c3b4a484; background: #11100f;
+}
+.poster-more-content dl { margin-bottom: 0; display: grid; gap: 8px; }
+.poster-more-content dd { margin-inline-start: 0; color: #bcb2a8; }
+/* 같은 전시장 사진 위에 유리 SVG를 19개 날개로 나눠 배치한다. */
+.exhibition-room { background: #000; }
+.exhibition-room::before { content: none; }
+.exhibition-room img { display: block; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: normal; }
+.exhibition-room.open img { animation: none; }
+.glass-screen {
+  position: absolute; inset: 0; display: flex; perspective: 970px;
+  touch-action: none; cursor: grab; isolation: isolate;
+}
+.glass-screen::before {
+  content: ""; position: absolute; inset: 0;
+  backdrop-filter: blur(3px) brightness(.94); pointer-events: none;
+  transition: opacity .6s ease;
+}
+.glass-panel {
+  flex: 1 1 0; min-width: 0;
+
+  transform: translateZ(var(--lift, 0px)) rotateY(var(--angle, 0deg));
+  transition: transform .70s cubic-bezier(.23,.74,.22,1), opacity .30s ease .42s;
+  transform-origin: center;
+  border-left: .6px solid #f3f3f16b;
+  box-shadow: inset -2px 0 7px #e3e8e62b;
+  pointer-events: none;
+}
+.dragging .glass-panel { transition: transform 55ms linear; }
+.dragging .glass-screen { cursor: grabbing; }
+.glass-opening .glass-screen { pointer-events: none; }
+.glass-opening .glass-screen::before, .glass-opening .glass-panel { opacity: 0; }
+.glass-hint { right: auto; left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap; }
+.glass-hint span { margin-left: 5px; }
+.glass-opening .glass-hint { visibility: hidden; }
+.exhibition-room.open .exhibition-darkness { animation: none; }
+.exhibition-room.flight-active .exhibition-darkness { animation: exhibition-dim 4.4s 1.1s ease-in-out both; }
+.closing-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.flight-active .closing-black { animation: final-black 1.35s 4.4s ease-in-out both; }
+@keyframes final-black { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel, .glass-screen::before { transition: none; }
+  .exhibition-room.flight-active .exhibition-darkness { animation: none; }
+  .flight-active .closing-black { animation: final-black .5s 1.5s both; }
+}
+
+
+/* 문짝, 틈새 조명, 바닥의 빛을 별도로 움직인다. */
+.door-scene {
+  --door-height: 36cqh;
+  --door-width: calc(var(--door-height) * .44);
+  background: #030303;
+  isolation: isolate;
+}
+.door-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 51% 49%, #c4c1b863, #8e8b812e 26%, transparent 59%);
+  opacity: .04;
+  transition: opacity 1.56s ease;
+}
+.door-scene.opening::before { opacity: 1; }
+.door-frame { z-index: 1; top: 28%; perspective: 830px; }
+.door-light {
+  background: #fffdf7;
+  box-shadow: 0 0 13px #fff, 0 0 48px #fff8, 0 0 115px #fffa;
+  clip-path: inset(0 0 0 99%);
+  opacity: .32;
+  transition: clip-path 1.48s cubic-bezier(.55,.04,.23,1), opacity 1.25s ease;
+}
+.opening .door-light { clip-path: inset(0 0 0 1%); opacity: 1; }
+.door-leaf {
+  background: linear-gradient(90deg, #0c0c0c, #1a1918 72%, #0b0a0a);
+  border: 0;
+  border-right: 1px solid #dfdad075;
+  transform: rotateY(0deg);
+  transition: transform 1.55s cubic-bezier(.55,.04,.24,1);
+}
+.opening .door-leaf { transform: rotateY(-80deg); }
+.door-floor {
+  top: calc(28% + var(--door-height) - 1px);
+  left: 51.4%;
+  width: 79cqw;
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: radial-gradient(ellipse at 51% 0%, #fffdf3 0%, #a39f98 22%, #302e2a 76%);
+  opacity: 0;
+  transform: translateX(-50%) scaleX(.14);
+  transition: opacity 1.35s .18s ease, transform 1.55s ease;
+}
+.opening .door-floor { opacity: .79; transform: translateX(-50%) scaleX(1); }
+.exhibition-room > img {
+  transform: scale(1);
+  transform-origin: 50% 47%;
+  transition: transform 1.1s cubic-bezier(.25,.65,.25,1);
+}
+.exhibition-room.approaching > img { transform: scale(1.19); }
+.exhibition-room.flight-active .exhibition-darkness { animation: exhibition-dim 5.25s .3s ease-in both; }
+.flight-active .closing-black { animation: final-black 1.42s 3.95s ease-in both; }
+@media (prefers-reduced-motion: reduce) {
+  .door-scene::before, .door-light, .door-leaf, .door-floor, .exhibition-room > img { transition: none; }
+  .exhibition-room.approaching > img { transform: none; }
+  .exhibition-room.flight-active .exhibition-darkness { animation: none; }
+  .flight-active .closing-black { animation: final-black .5s 1.5s both; }
+}
+
+
+/* 정면은 투명한 유리, 두께가 드러나는 단면은 흰색. */
+.glass-panel {
+  position: relative;
+  transform-style: preserve-3d;
+  --glass-depth: 5px;
+  border-left: .65px solid #fbfffd84;
+}
+.glass-panel::before, .glass-panel::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--glass-depth);
+  background: #f8f8f8;
+}
+.glass-panel::before { left: 0; transform: translateX(-50%) rotateY(90deg); }
+.glass-panel::after { right: 0; transform: translateX(50%) rotateY(90deg); }
+.glass-opening .glass-panel { transition: transform .82s cubic-bezier(.23,.74,.22,1), opacity .20s ease .74s; }
+.gallery-image {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform-origin: 50% 47%;
+  transition: transform 1.1s cubic-bezier(.25,.65,.25,1);
+}
+.exhibition-room.approaching > .gallery-image { transform: scale(1.19); }
+.departure-patch { opacity: 0; transition: opacity .11s ease-out; }
+.departed-left .departure-left, .departed-right .departure-right { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .glass-opening .glass-panel, .gallery-image, .departure-patch { transition: none; }
+  .exhibition-room.approaching > .gallery-image { transform: none; }
+}
+
+.glass-opening .glass-screen::before { transition-duration: .64s; }
+.exhibition-room.open .gallery-image .gallery-art { filter: url(#gallery-refraction); }
+.exhibition-room.glass-opening .gallery-image .gallery-art { filter: none; }
+
+
+.viewport-fit { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.stage-bounds { position: relative; overflow: hidden; }
+.poster-art #artwork { position: absolute; inset: 0; width: 100%; height: 100%; }
+.door-scene { background: #000; display: grid; place-items: center; }
+.door-scene::before { content: none; }
+.photo-door-frame { position: relative; width: 100%; aspect-ratio: 1672 / 941; overflow: hidden; }
+.photo-door-frame img { display: block; width: 100%; height: 100%; }
+.photo-door-shade, .photo-door-leaf { position: absolute; inset: 0; pointer-events: none; }
+.photo-door-shade { background: #000; opacity: .88; transition: opacity 1.46s cubic-bezier(.4,0,.22,1); }
+.photo-door-leaf {
+  background: linear-gradient(90deg, #10100f, #191918 52%, #101010);
+  clip-path: polygon(44.5% 28.2%, 54.1% 28.2%, 54.1% 65.1%, 44.5% 65.1%);
+  transition: clip-path 1.45s cubic-bezier(.52,.05,.24,1), opacity 1s .48s ease;
+}
+.opening .photo-door-shade { opacity: 0; }
+.opening .photo-door-leaf {
+  clip-path: polygon(44.5% 28.2%, 49.7% 30.3%, 49.7% 62.9%, 44.5% 65.1%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-door-shade, .photo-door-leaf { transition: none; }
+}
+
+/* 시작 전에 완성된 선이 잠깐 먼저 표시되는 것을 방지한다. */
+#camera { opacity: 0; }
+.assembling #camera { opacity: 1; }
+.drawing-complete #camera { opacity: .38; }
+
+
+/* 제목의 세 층을 차례로 보여 주고 아래·위쪽의 정보를 이어서 입력한다. */
+.edition-titles {
+  position: absolute; left: 6.6%; top: 27.5%; color: #fff;
+  font-family: Futura, "Futura PT", "Avenir Next", sans-serif;
+}
+.edition-title { margin: 0; opacity: 0; line-height: 1.15; letter-spacing: -.035em; }
+.title-faint { font-size: 2.55cqw; color: #777; filter: blur(.55px); margin-bottom: 1.3cqh; }
+.title-mid { font-size: 3.55cqw; color: #acacac; margin-bottom: 1.8cqh; }
+.title-main { font-size: 6.1cqw; font-weight: 600; line-height: 1.13; }
+.titles-ready .title-faint { animation: title-arrival .48s .56s ease both; }
+.titles-ready .title-mid { animation: title-arrival .5s .98s ease both; }
+.titles-ready .title-main { animation: title-arrival .5s 1.38s ease both, title-light 1s 1.54s ease both; }
+@keyframes title-arrival { from { opacity: 0; } to { opacity: 1; } }
+@keyframes title-light { 32% { text-shadow: 0 0 .14em #fff, 0 0 .34em #fff8; } }
+.edition-details, .edition-support { position: absolute; right: 5%; color: #fff; }
+.edition-details { bottom: 5.7%; font-size: 1.92cqw; line-height: 1.32; width: 19%; }
+.edition-details p { margin: 0; min-height: 1.32em; white-space: nowrap; }
+.edition-support {
+  top: 8%; width: 42%; height: auto; opacity: 0;
+  transition: opacity .58s ease;
+}
+.info-ready .edition-support { opacity: 1; }
+.assembling #camera, .drawing-complete #camera { opacity: 1; }
+.poster-art #artwork { transition: filter .5s ease; }
+.intro-original { opacity: 0; transition: opacity .72s ease-in-out; }
+.scene.original-visible .intro-original { opacity: 1; }
+.scene.original-visible #camera { opacity: .25; transition: opacity .72s ease-in-out; }
+.scene.focus-background #artwork { filter: blur(.72px); }
+.intro-photo-focus { filter: blur(0) brightness(1); transition: filter .5s ease; }
+.scene.focus-background .intro-photo-focus { filter: blur(8px) brightness(.40); }
+.poster-cover:focus-visible, .glass-screen:focus-visible { outline: 1px solid #fff7; outline-offset: -4px; }
+.neon-finale {
+  position: absolute; inset: 0; z-index: 4; overflow: hidden; background: #000;
+  display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none;
+}
+.neon-finale.open { visibility: visible; opacity: 1; transition: opacity .68s ease; }
+.assembled-logo { width: 32%; overflow: visible; }
+.logo-piece {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.neon-finale.open .logo-piece {
+  animation: piece-lock .72s cubic-bezier(.28,.78,.3,1) var(--delay) both;
+}
+@keyframes piece-lock {
+  0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)); }
+  24% { opacity: 1; }
+  84% { transform: translate(0, 0); }
+  92% { transform: translate(0, 1px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+.neon-finale.complete .assembled-logo {
+  animation: assembled-glow 1.4s ease-out both;
+}
+@keyframes assembled-glow {
+  0% { filter: drop-shadow(0 0 0 #fff0); }
+  32% { filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 22px #e1f1ffbb); }
+  100% { filter: drop-shadow(0 0 4px #fff8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .titles-ready .edition-title, .neon-finale.open .logo-piece { animation: none; opacity: 1; }
+  .neon-finale.open, .edition-support { transition: none; }
+  .neon-finale.complete .assembled-logo { animation: none; }
+}
+
+
+/* 서로 마주 보는 유리 앞뒷면과 얇은 흰색 단면. */
+.glass-panel { border-left: 0; box-shadow: none; }
+.glass-face {
+  position: absolute; inset: 0; backface-visibility: hidden;
+  border-left: .65px solid #fbfffd84;
+}
+.glass-front {
+  transform: translateZ(calc(var(--glass-depth) / 2));
+  background: url("assets/glass.svg") var(--panel-position) center / 1900% 100% no-repeat;
+}
+.glass-back {
+  transform: rotateY(180deg) translateZ(calc(var(--glass-depth) / 2));
+  background: linear-gradient(90deg, #f9fbff0d, #15233455 44%, #e7f3ff40);
+  border-right: .75px solid #f5f8ff88;
+}
+.glass-panel::before, .glass-panel::after { z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) { .poster-art #artwork, .intro-original, .intro-photo-focus, .scene.original-visible #camera { transition: none; } }
